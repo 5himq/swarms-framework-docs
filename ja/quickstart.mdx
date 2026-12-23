@@ -1,0 +1,283 @@
+---
+title: クイックスタートガイド
+description: 数分で最初のエージェントとスウォームを作成する
+---
+
+## 数分で始める
+
+このガイドでは、Swarmsを使って最初の自律エージェントとマルチエージェント・スウォームを作成する手順を説明します。終わる頃には、動作するエージェントができ、複数のエージェントを連携させる方法が分かります。
+
+<Note>
+  始める前に、[Swarmsをインストール](/installation)し、[環境を設定](/environment-setup)してください。
+</Note>
+
+## 最初のエージェント
+
+**Agent**はスウォームの基本構成要素であり、LLM + Tools + Memoryで動く自律的な存在です。
+
+<Steps>
+  <Step title="Agentクラスをインポートする">
+    まず、swarmsパッケージから`Agent`クラスをインポートします。
+
+    ```python
+    from swarms import Agent
+    ```
+  </Step>
+
+  <Step title="エージェントを初期化する">
+    基本設定で新しいエージェントを作成します。
+
+    ```python
+    # Initialize a new agent
+    agent = Agent(
+        model_name="gpt-5.4",  # Specify the LLM
+        max_loops="auto",          # Set the number of interactions
+        interactive=True,          # Enable interactive mode for real-time feedback
+    )
+    ```
+
+    **主なパラメータ:**
+    - `model_name`: 使用する言語モデル（例: "gpt-5.4", "claude-sonnet-4-6"）
+    - `max_loops`: 推論の反復回数。`"auto"`にすると、エージェントが計画・実行し、完了を自分で判断します（[Autonomous mode](/agents/autonomous-mode)を参照）
+    - `interactive`: 各応答の後に追加の入力を受け付けます
+  </Step>
+
+  <Step title="エージェントを実行する">
+    タスクを与えてエージェントを実行します。
+
+    ```python
+    # Run the agent with a task
+    response = agent.run(
+        "What are the key benefits of using a multi-agent system?"
+    )
+    print(response)
+    ```
+  </Step>
+</Steps>
+
+<Accordion title="完全なコード例">
+  ```python
+  from swarms import Agent
+
+  # Initialize a new agent
+  agent = Agent(
+      model_name="gpt-5.4",  # Specify the LLM
+      max_loops="auto",          # Set the number of interactions
+      interactive=True,          # Enable interactive mode for real-time feedback
+  )
+
+  # Run the agent with a task
+  response = agent.run(
+      "What are the key benefits of using a multi-agent system?"
+  )
+  print(response)
+  ```
+</Accordion>
+
+## 最初のスウォーム: マルチエージェント連携
+
+**Swarm**は、連携して働く複数のエージェントで構成されます。ここでは、ブログ記事のリサーチと執筆を行う2エージェントのワークフローを作成します。
+
+<Steps>
+  <Step title="必要なクラスをインポートする">
+    `Agent`と`SequentialWorkflow`の両方をインポートします。
+
+    ```python
+    from swarms import Agent, SequentialWorkflow
+    ```
+  </Step>
+
+  <Step title="専門エージェントを作成する">
+    それぞれ役割の異なるエージェントを定義します。
+
+    ```python
+    # Agent 1: The Researcher
+    researcher = Agent(
+        agent_name="Researcher",
+        system_prompt="Your job is to research the provided topic and provide a detailed summary.",
+        model_name="gpt-5.4",
+    )
+
+    # Agent 2: The Writer
+    writer = Agent(
+        agent_name="Writer",
+        system_prompt="Your job is to take the research summary and write a beautiful, engaging blog post about it.",
+        model_name="gpt-5.4",
+    )
+    ```
+
+    <Note>
+      `system_prompt`は各エージェントの役割と責任を定義します。何をしてほしいかを具体的に書いてください。
+    </Note>
+  </Step>
+
+  <Step title="シーケンシャルワークフローを作成する">
+    エージェントをパイプライン状に接続し、リサーチャーの出力がライターの入力になるようにします。
+
+    ```python
+    # Create a sequential workflow where the researcher's output feeds into the writer's input
+    workflow = SequentialWorkflow(agents=[researcher, writer])
+    ```
+  </Step>
+
+  <Step title="ワークフローを実行する">
+    タスクを与えてワークフローを実行します。
+
+    ```python
+    # Run the workflow on a task
+    final_post = workflow.run(
+        "The history and future of artificial intelligence"
+    )
+    print(final_post)
+    ```
+
+    ワークフローは次の順序で進みます。
+    1. Researcherエージェントへタスクを送る
+    2. Researcherがトピックを分析して要約を作成する
+    3. Writerがリサーチを受け取り、ブログ記事を作成する
+    4. 完成したブログ記事が返る
+  </Step>
+</Steps>
+
+<Accordion title="完全なスウォーム例">
+  ```python
+  from swarms import Agent, SequentialWorkflow
+
+  # Agent 1: The Researcher
+  researcher = Agent(
+      agent_name="Researcher",
+      system_prompt="Your job is to research the provided topic and provide a detailed summary.",
+      model_name="gpt-5.4",
+  )
+
+  # Agent 2: The Writer
+  writer = Agent(
+      agent_name="Writer",
+      system_prompt="Your job is to take the research summary and write a beautiful, engaging blog post about it.",
+      model_name="gpt-5.4",
+  )
+
+  # Create a sequential workflow where the researcher's output feeds into the writer's input
+  workflow = SequentialWorkflow(agents=[researcher, writer])
+
+  # Run the workflow on a task
+  final_post = workflow.run(
+      "The history and future of artificial intelligence"
+  )
+  print(final_post)
+  ```
+</Accordion>
+
+## ワークフローの仕組み
+
+`SequentialWorkflow`はエージェントを順番に実行し、各エージェントが前のエージェントの成果を引き継ぐパイプラインを作ります。次のような用途に適しています。
+
+- **リサーチ → 分析 → 執筆**のワークフロー
+- **データ収集 → 処理 → レポート**のパイプライン
+- **計画 → 実行 → レビュー**のプロセス
+- 順序依存が明確なあらゆるタスク
+
+<Info>
+  エージェントを並列に実行したい場合は、同時実行のための[ConcurrentWorkflow](/architectures/concurrent-workflow)を参照してください。
+</Info>
+
+## 次にできること
+
+<CardGroup cols={2}>
+  <Card title="エージェントにツールを追加する" icon="wrench" href="/examples/agent-with-tools">
+    外部ツールやAPIでエージェントの能力を拡張します
+  </Card>
+
+  <Card title="マルチエージェント・アーキテクチャを探る" icon="diagram-project" href="/architectures/overview">
+    HierarchicalSwarm、ConcurrentWorkflow、MixtureOfAgentsなどを学びます
+  </Card>
+
+  <Card title="異なるモデルプロバイダを使う" icon="microchip" href="/integrations/model-providers">
+    OpenAI、Anthropic、Groq、CohereなどのLLMプロバイダへ接続します
+  </Card>
+
+  <Card title="本番アプリケーションを構築する" icon="rocket" href="/deployment/production-best-practices">
+    本番環境でのエラー処理、コスト管理、エージェントのスケールを扱います
+  </Card>
+</CardGroup>
+
+## よくあるユースケース
+
+### 単一エージェントの例
+
+```python
+# Customer Support Agent
+customer_support = Agent(
+    agent_name="Customer-Support",
+    system_prompt="You are a helpful customer support agent. Respond professionally and empathetically to customer inquiries.",
+    model_name="gpt-5.4",
+    max_loops=1,
+)
+
+response = customer_support.run(
+    "I haven't received my order yet. What should I do?"
+)
+```
+
+### マルチエージェントの例
+
+```python
+# Financial Analysis Swarm
+from swarms import Agent, ConcurrentWorkflow
+
+market_analyst = Agent(
+    agent_name="Market-Analyst",
+    system_prompt="Analyze market trends and provide insights.",
+    model_name="gpt-5.4",
+)
+
+financial_analyst = Agent(
+    agent_name="Financial-Analyst",
+    system_prompt="Provide financial analysis and recommendations.",
+    model_name="gpt-5.4",
+)
+
+risk_analyst = Agent(
+    agent_name="Risk-Analyst",
+    system_prompt="Assess risks and provide risk management strategies.",
+    model_name="gpt-5.4",
+)
+
+# Run all analysts concurrently
+concurrent_workflow = ConcurrentWorkflow(
+    agents=[market_analyst, financial_analyst, risk_analyst]
+)
+
+results = concurrent_workflow.run(
+    "Analyze the potential impact of AI technology on the healthcare industry"
+)
+```
+
+## トラブルシューティング
+
+<AccordionGroup>
+  <Accordion title="エージェントが応答しない">
+    `.env`ファイルにAPIキーが正しく設定されているか確認してください。詳しくは[環境設定ガイド](/environment-setup)を参照してください。
+  </Accordion>
+
+  <Accordion title="モデルが見つからないエラー">
+    有効なモデル名を使っているか確認してください。対応モデルは[Model Providersドキュメント](/integrations/model-providers)を参照してください。
+  </Accordion>
+
+  <Accordion title="レート制限エラー">
+    `max_loops=1`を使ってAPI呼び出しを減らしてください。各エージェントは失敗したLLM呼び出しを`retry_attempts`回（既定`3`）再試行し、その後、設定した`fallback_models`を試してから`AgentLLMError`を送出します。これを捕捉して独自のバックオフを追加できます。
+  </Accordion>
+</AccordionGroup>
+
+## 次のステップ
+
+最初のエージェントとスウォームを作成できました。次は次のことに進めます。
+
+1. 具体的なシステムプロンプトと設定で**エージェントをカスタマイズする**
+2. 機能を拡張するために**ツールを追加する**
+3. HierarchicalSwarmやMixtureOfAgentsなど**異なるワークフローを探る**
+4. 高度な機能で**本番アプリケーションを構築する**
+
+<Info>
+  [Discordコミュニティ](https://discord.gg/EamjgSaEQf)に参加して、ヘルプを受けたり、プロジェクトを共有したり、他のSwarms開発者とつながったりしてください。
+</Info>
